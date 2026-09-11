@@ -24,8 +24,9 @@ class ProgramLineInline(admin.TabularInline):
 
 @admin.register(Program)
 class ProgramAdmin(admin.ModelAdmin):
-    list_display = ("title",)
+    list_display = ("title", "language")
     search_fields = ("title", "description")
+    list_filter = ("language", "topics")
     filter_horizontal = ("topics",)
     inlines = [ProgramLineInline]
 
@@ -33,7 +34,7 @@ class ProgramAdmin(admin.ModelAdmin):
 @admin.register(ProgramLine)
 class ProgramLineAdmin(admin.ModelAdmin):
     list_display = ("program", "line_number", "content")
-    list_filter = ("program",)
+    list_filter = ("program", "program__language")
     ordering = ("program", "line_number")
     search_fields = ("content",)
 

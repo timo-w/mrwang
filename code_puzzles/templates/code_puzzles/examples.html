@@ -4,7 +4,6 @@
 {% block title %}View Examples{% endblock %}
 
 {% block css %}
-<!-- Prism.js CSS for code snippet formatting -->
 <link href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet">
 <link rel="stylesheet" href="{% static 'code_puzzles/css/puzzle_home.css' %}">
 <link rel="stylesheet" href="{% static 'code_puzzles/css/code_highlighting.css' %}">
@@ -17,7 +16,6 @@
 
 <h1>Program Examples</h1>
 
-<!-- Topic Filter -->
 <form method="get" style="margin-bottom: 20px;">
     <label for="topic">Filter by Topic:</label>
     <select name="topic" id="topic" onchange="this.form.submit()">
@@ -30,18 +28,21 @@
     </select>
 </form>
 
-<!-- Program List -->
 {% if programs %}
     <div class="content-grid-small">
         {% for program in programs %}
             <div class="grid-button-small"
                  data-title="{{ program.title }}"
                  data-topics="{% for t in program.topics.all %}{{ t.name }}{% if not forloop.last %}, {% endif %}{% endfor %}"
-                 data-description="{{ program.description }}">
+                 data-description="{{ program.description }}"
+                 data-language="{{ program.language }}">
                 {{ program.title }}
-<!-- Hidden pre preserves formatting; not JSON-escaped -->
-<pre class="program-code" style="display:none;"><code>{% for line in program.lines.all %}{{ line.content }}
-    {% endfor %}</code></pre>
+                <pre class="program-code" style="display:none;">
+                    <code class="language-{{ program.language }}">
+{% for line in program.lines.all %}{{ line.content }}
+{% endfor %}
+                    </code>
+                </pre>
             </div>
         {% endfor %}
     </div>
@@ -49,7 +50,6 @@
     <p>No programs found.</p>
 {% endif %}
 
-<!-- Go to lesson button -->
 {% if selected_topic and selected_topic.lesson_url %}
     <div id="toLessonBtn">
         <a class="launch-btn" href="{{ selected_topic.lesson_url }}" target="_blank">Go to Lesson: {{ selected_topic.name }}</a>
@@ -60,22 +60,21 @@
     </div>
 {% endif %}
 
-<!-- Overlay Modal -->
 <div class="app-modal" id="appModal">
     <div class="app-modal-content">
         <button class="close-modal">&times;</button>
         <h4 id="modalTitle"></h4>
         <p><strong>Topics:</strong> <span id="modalTopics"></span></p>
         <p id="modalDescription"></p>
-        <pre><code id="modalCode" class="language-vbnet"></code></pre>
+        <pre><code id="modalCode" class=""></code></pre>
     </div>
 </div>
 {% endblock %}
 
 {% block js %}
-<!-- Prism.js scripts -->
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-vbnet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
 <script src="{% static 'code_puzzles/js/code_functions.js' %}"></script>
 <script src="{% static 'code_puzzles/js/puzzle_home.js' %}"></script>
 {% endblock %}

@@ -1,14 +1,12 @@
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import render
 from .models import Program, Topic
 from random import choice, shuffle
 
 
-# Puzzle home
 def puzzle_home(request):
     return render(request, "code_puzzles/puzzle_home.html")
 
 
-# View aLl code examples
 def examples(request):
     topic_id = request.GET.get("topic")
     topics = Topic.objects.all()
@@ -30,19 +28,16 @@ def examples(request):
     })
 
 
-# Play code puzzles
 def play(request):
     topic_id = request.GET.get("topic")
     index = int(request.GET.get("i", 0))
 
-    # Get all topics and programs
     topics = Topic.objects.all()
     programs = Program.objects.all()
-    
+
     if topic_id:
         programs = programs.filter(topics__id=topic_id)
 
-    # Convert queryset to list and shuffle
     programs = list(programs)
     shuffle(programs)
 
@@ -54,7 +49,6 @@ def play(request):
         program = None
         lines = []
 
-    # Choose puzzle type on every load
     puzzle_type = choice(["reorder", "fill_blank"])
 
     context = {

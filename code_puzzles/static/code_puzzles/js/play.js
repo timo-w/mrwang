@@ -1,25 +1,90 @@
-//  Drag/drop puzzle behaviour scripts
-
-
 $(document).ready(function () {
 
     console.log("Play puzzle script loaded!");
-    
+
     const $resultMessage = $("#resultMessage");
     const $checkButton = $("#checkButton");
     const $showCorrect = $("#showCorrect");
 
+    // Find and wrap the first visible occurrence of token inside a highlighted <code> element.
+    // Returns true if wrapped.
+    function wrapTokenInHighlightedCode($code, token, answer) {
+        const root = $code[0];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+        let node;
+        while ((node = walker.nextNode())) {
+            const idx = node.nodeValue.indexOf(token);
+            if (idx !== -1) {
+                const beforeText = node.nodeValue.slice(0, idx);
+                const afterText = node.nodeValue.slice(idx + token.length);
+                const parent = node.parentNode;
+
+                if (beforeText) parent.insertBefore(document.createTextNode(beforeText), node);
+
+                // wrapper keeps Prism styling because tokenText is plain text inside wrapper
+                const wrapper = document.createElement("span");
+                wrapper.className = "blank-wrapper";
+                wrapper.setAttribute("data-answer", answer);
+
+                const tokenText = document.createElement("span");
+                tokenText.className = "blank-token";
+                tokenText.textContent = token;
+                wrapper.appendChild(tokenText);
+
+                const input = document.createElement("input");
+                input.className = "blank-input";
+                input.setAttribute("aria-label", "blank");
+                input.style.position = "absolute";
+                input.style.top = "0";
+                input.style.left = "0";
+                input.style.background = "transparent";
+                input.style.border = "1px solid #888";
+                input.style.boxSizing = "border-box";
+                input.style.padding = "0 4px";
+                wrapper.appendChild(input);
+
+                // create a relatively positioned container so absolute input aligns
+                const container = document.createElement("span");
+                container.style.position = "relative";
+                container.style.display = "inline-block";
+                container.appendChild(wrapper);
+
+                parent.insertBefore(container, node);
+
+                if (afterText) parent.insertBefore(document.createTextNode(afterText), node);
+                parent.removeChild(node);
+
+                // adjust input width to token width after layout
+                setTimeout(() => {
+                    // measure tokenText
+                    const tokenRect = tokenText.getBoundingClientRect();
+                    const computedWidth = Math.max(30, Math.ceil(tokenRect.width + 8));
+                    input.style.width = computedWidth + "px";
+                    // vertically center input relative to token
+                    input.style.height = Math.max(18, Math.ceil(tokenRect.height)) + "px";
+                    input.style.lineHeight = tokenRect.height + "px";
+                    // ensure input inherits font
+                    input.style.font = window.getComputedStyle(tokenText).font;
+                }, 0);
+
+                return true;
+            }
+        }
+        return false;
+    }
+
+
     // -----------------------------
-    // Reorder Puzzle Setup
+    // REORDER PUZZLE
     // -----------------------------
     if (PUZZLE_TYPE === "reorder") {
 
         const $sortable = $("#sortableLines");
 
+        // Shuffle lines
         if ($sortable.length && $sortable.children().length > 0) {
             const items = $sortable.children().toArray();
 
-            // Fisher-Yates shuffle
             for (let i = items.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [items[i], items[j]] = [items[j], items[i]];
@@ -28,20 +93,23 @@ $(document).ready(function () {
             $sortable.empty();
             items.forEach(it => $sortable.append(it));
         }
-        // Highlight VB
+
+        // Indent + Prism highlight each line
         $("#sortableLines .sortable-item code").each(function () {
             const raw = $(this).text();
-            $(this).html(highlightVB(raw));
+            const language = $(this).closest(".sortable-item").data("language");
+            const indented = indentCode(language, raw);
+            $(this).text(indented);
+            Prism.highlightElement(this);
         });
 
-        // Enable SortableJS
-        if ($sortable.length) {
-            new Sortable($sortable[0], { animation: 150 });
-        }
+        // Enable drag/drop
+        new Sortable($sortable[0], { animation: 150 });
 
-        // Check order button
+        // Check order
         $checkButton.on("click", function (e) {
             e.preventDefault();
+
             const userOrder = $("#sortableLines .sortable-item")
                 .map(function () { return parseInt($(this).data("line-number")); })
                 .get();
@@ -53,14 +121,23 @@ $(document).ready(function () {
                 $resultMessage.html("<b style='color: green;'>Correct!</b>");
                 $showCorrect.hide();
                 $checkButton.hide();
-                confetti({ particleCount: 100, angle: 90, spread: 100, origin: { x: 0.5, y: 1 } });
+
+                confetti({
+                    particleCount: 100,
+                    angle: 90,
+                    spread: 100,
+                    origin: { x: 0.5, y: 1 }
+                });
+
                 $("#sortableLines .sortable-item").each(function () {
                     $(this).addClass("correct-line");
                     setTimeout(() => $(this).removeClass("correct-line"), 1000);
                 });
+
             } else {
                 $resultMessage.html("<b style='color: red;'>Not correct. Try again!</b>");
                 $showCorrect.show();
+
                 $("#sortableLines").addClass("incorrect-shake");
                 setTimeout(() => $("#sortableLines").removeClass("incorrect-shake"), 400);
             }
@@ -72,8 +149,10 @@ $(document).ready(function () {
             const sortedItems = $list.children(".sortable-item")
                 .toArray()
                 .sort((a, b) => parseInt($(a).data("line-number")) - parseInt($(b).data("line-number")));
+
             $list.empty();
             sortedItems.forEach(item => $list.append(item));
+
             $resultMessage.html("<b style='color: blue;'>Correct order shown.</b>");
             $showCorrect.hide();
             $checkButton.hide();
@@ -81,133 +160,65 @@ $(document).ready(function () {
     }
 
     // -----------------------------
-    // Fill-in-the-blank Puzzle Setup
+    // FILL‑IN‑THE‑BLANK (Prism‑compatible overlay)
     // -----------------------------
     else if (PUZZLE_TYPE === "fill_blank") {
 
-        const $container = $("#fillBlanks");
-        const $lines = $container.find(".code-line");
+        const $lines = $("#fillBlanks .code-line");
 
-        // ---------------------------
-        // Helper functions
-        // ---------------------------
-        function tokenizeLine(clean) {
-            // Match string literals, multi-char operators, identifiers, punctuation, whitespace, fallback
-            return clean.match(/"[^"]*"|<=|>=|==|<>|!=|[A-Za-z0-9_.]+|[()\[\],.:&+*/%-]|\s+|./g) || [];
-        }
-
-        function escapeAttr(s) {
-            return String(s)
-                .replace(/&/g, "&amp;")
-                .replace(/"/g, "&quot;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;");
-        }
-
-        // ---------------------------
-        // Collect all blankable positions
-        // ---------------------------
-        const wordPositions = [];
-
-        // Tokens to not choose as blanks
-        const skipTokens = new Set(['&', 'amp', 'lt', 'gt', ';', '(', ')', ',']);
-
-        $lines.each(function (lineIndex) {
-            const clean = $(this).html().replace(/<\/?[^>]+>/g, '');
-            const tokens = tokenizeLine(clean);
-
-            for (let ti = 0; ti < tokens.length; ti++) {
-                const tok = tokens[ti];
-                if (!tok || /^\s+$/.test(tok)) continue; // skip whitespace
-                if (/^".*"$/.test(tok)) continue; // skip string literals
-                if (skipTokens.has(tok)) continue; // skip specific tokens
-                wordPositions.push({ lineIndex, tokenIndex: ti, original: tok });
-            }
-        });
-
-        // ---------------------------
-        // Select blanks with adjacency constraint
-        // ---------------------------
-        const chosen = [];
-        const chosenByLine = {}; // track blanks per line
-
-        const blanksCount = Math.min(wordPositions.length, Math.floor(Math.random() * 4) + 1);
-
-        while (chosen.length < blanksCount && wordPositions.length > 0) {
-            const idx = Math.floor(Math.random() * wordPositions.length);
-            const candidate = wordPositions[idx];
-            const line = candidate.lineIndex;
-            const token = candidate.tokenIndex;
-
-            if (!chosenByLine[line]) chosenByLine[line] = [];
-
-            // Skip if adjacent token is already chosen
-            const adjacent = chosenByLine[line].some(ti => Math.abs(ti - token) === 1);
-            if (adjacent) continue;
-
-            chosen.push(idx);
-            chosenByLine[line].push(token);
-        }
-
-        // ---------------------------
-        // Replace chosen tokens with inputs
-        // ---------------------------
-        const placeholderMap = {};
-        let placeholderCounter = 0;
-
-        $lines.each(function (lineIndex) {
+        $lines.each(function () {
             const $line = $(this);
-            const clean = $line.html().replace(/<\/?[^>]+>/g, '');
-            let tokens = tokenizeLine(clean);
+            const language = $line.data("language");
+            const $code = $line.find("code");
 
-            const blanksOnThisLine = (chosenByLine[lineIndex] || []).map(ti => {
-                const wp = wordPositions.find(wp => wp.lineIndex === lineIndex && wp.tokenIndex === ti);
-                return wp ? { tokenIndex: ti, original: wp.original } : null;
-            }).filter(Boolean);
+            // Get raw code text (do not remove the <code> element)
+            const raw = $code.text();
 
-            if (blanksOnThisLine.length === 0) {
-                $line.html(highlightVB(clean));
-                return;
+            // Indent first
+            const indented = indentCode(language, raw);
+
+            // Put indented plain text into the code element and let Prism highlight it
+            $code.text(indented);
+            Prism.highlightElement($code[0]);
+
+            // Tokenise simply to choose a token to blank (identifiers only)
+            const tokens = indented.split(/(\s+|[^A-Za-z0-9_]+)/g);
+            const blankable = tokens
+                .map((tok, ti) => ({ tok, ti }))
+                .filter(t => /^[A-Za-z_][A-Za-z0-9_]*$/.test(t.tok));
+
+            if (blankable.length === 0) return;
+
+            // choose first candidate (you can change selection logic)
+            const chosen = blankable[0];
+
+            // Try to wrap the token inside the highlighted DOM
+            const tokenToBlank = chosen.tok;
+            const wrapped = wrapTokenInHighlightedCode($code, tokenToBlank, tokenToBlank);
+
+            // Fallback: if wrapping failed (rare), replace token text with a visible input after the code
+            if (!wrapped) {
+                // append a visible input after the code as a fallback
+                const fallbackInput = document.createElement("input");
+                fallbackInput.className = "blank-input";
+                fallbackInput.setAttribute("data-answer", tokenToBlank);
+                $code.after(fallbackInput);
             }
-
-            // Sort descending to replace safely
-            blanksOnThisLine.sort((a,b)=>b.tokenIndex - a.tokenIndex);
-
-            blanksOnThisLine.forEach(b => {
-                const ti = b.tokenIndex;
-                const ph = `__BLANK_${placeholderCounter++}__`;
-                const answer = b.original;
-                const size = Math.max(String(answer).length, 3);
-                const inputHtml = `<input type="text" class="blank-input" data-answer="${escapeAttr(answer)}" size="${size}">`;
-                placeholderMap[ph] = inputHtml;
-                tokens[ti] = ph;
-            });
-
-            // Highlight text with placeholders
-            let textWithPlaceholders = tokens.join("");
-            let highlighted = highlightVB(textWithPlaceholders);
-
-            // Replace placeholders with input HTML
-            for (const ph in placeholderMap) {
-                highlighted = highlighted.split(ph).join(placeholderMap[ph]);
-            }
-
-            $line.html(highlighted);
         });
 
-        // ---------------------------
-        // Check / Show answers
-        // ---------------------------
+        // Check answers
         $("#checkButton").on("click", function () {
             let allCorrect = true;
 
             $(".blank-input").each(function () {
-                const user = String($(this).val() || "").trim();
-                const correct = String($(this).attr("data-answer") || "").trim();
-                if (user.toLowerCase() === correct.toLowerCase()) {
-                    $(this).addClass("blank-correct").removeClass("blank-wrong");
+                const $inp = $(this);
+                const correct = $inp.closest(".blank-wrapper").attr("data-answer") || $inp.attr("data-answer") || "";
+                const user = String($inp.val() || "").trim();
+
+                if (user.toLowerCase() === String(correct).toLowerCase()) {
+                    $inp.addClass("blank-correct").removeClass("blank-wrong");
                 } else {
-                    $(this).addClass("blank-wrong").removeClass("blank-correct");
+                    $inp.addClass("blank-wrong").removeClass("blank-correct");
                     allCorrect = false;
                 }
             });
@@ -216,28 +227,46 @@ $(document).ready(function () {
                 $("#resultMessage").html("<b style='color: green;'>All correct!</b>");
                 $("#checkButton").hide();
                 $("#showCorrect").hide();
-                confetti({ particleCount: 100, angle: 90, spread: 100, origin: { x: 0.5, y: 1 } });
+
+                confetti({
+                    particleCount: 100,
+                    angle: 90,
+                    spread: 100,
+                    origin: { x: 0.5, y: 1 }
+                });
+
             } else {
                 $("#resultMessage").html("<b style='color: red;'>Not quite, try again.</b>");
                 $("#showCorrect").show();
+
                 $("#fillBlanks").addClass("incorrect-shake");
                 setTimeout(() => $("#fillBlanks").removeClass("incorrect-shake"), 400);
             }
         });
 
+        // Show correct answers
         $("#showCorrect").on("click", function () {
-            $(".blank-input").each(function () {
-                const answer = String($(this).attr("data-answer") || "");
-                $(this).val(answer).addClass("blank-correct").removeClass("blank-wrong");
+            $(".blank-wrapper").each(function () {
+                const answer = $(this).data("answer");
+                $(this).find("input").val(answer).addClass("blank-correct").removeClass("blank-wrong");
             });
+            // fallback inputs (if any)
+            $(".blank-input[data-answer]").each(function () {
+                const $i = $(this);
+                if (!$i.closest(".blank-wrapper").length) {
+                    $i.val($i.attr("data-answer")).addClass("blank-correct").removeClass("blank-wrong");
+                }
+            });
+
             $("#resultMessage").html("<b style='color: blue;'>Answers shown.</b>");
             $("#checkButton").hide();
             $("#showCorrect").hide();
         });
     }
 
+
     // -----------------------------
-    // Program Navigation
+    // PROGRAM NAVIGATION (unchanged)
     // -----------------------------
     function goToIndex(i) {
         if (PROGRAM_COUNT > 0) i = (i + PROGRAM_COUNT) % PROGRAM_COUNT;
@@ -259,3 +288,4 @@ $(document).ready(function () {
     $("#nextProgram").on("click", function () { goToIndex(CURRENT_INDEX + 1); });
 
 });
+

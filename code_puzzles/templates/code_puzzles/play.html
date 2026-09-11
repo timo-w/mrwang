@@ -28,7 +28,6 @@
             {% endfor %}
         </select>
     </form>
-    {% comment %} <p id="pointsDisplay">Points: 0</p> {% endcomment %}
 </div>
 
 <hr>
@@ -46,8 +45,11 @@
 
         <ul id="sortableLines" class="sortable-list">
             {% for line in lines %}
-                <li class="sortable-item language-vbnet" data-id="{{ line.id }}" data-line-number="{{ line.line_number }}">
-                    <code>{{ line.content }}</code>
+                <li class="sortable-item language-{{ program.language }}"
+                    data-id="{{ line.id }}"
+                    data-line-number="{{ line.line_number }}"
+                    data-language="{{ program.language }}">
+                    <code class="language-{{ program.language }}">{{ line.content }}</code>
                 </li>
             {% endfor %}
         </ul>
@@ -58,8 +60,9 @@
 
         <div id="fillBlanks" class="fill-blanks-container">
             {% for line in lines %}
-                <div class="code-line sortable-item language-vbnet">
-                    <code>{{ line.content }}</code>
+                <div class="code-line sortable-item language-{{ program.language }}"
+                     data-language="{{ program.language }}">
+                    <code class="language-{{ program.language }}">{{ line.content }}</code>
                 </div>
             {% endfor %}
         </div>
@@ -93,6 +96,7 @@
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/prism.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-vbnet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
 <script src="{% static 'code_puzzles/js/code_functions.js' %}"></script>
 <script src="{% static 'code_puzzles/js/play.js' %}"></script>
 {% endblock %}

@@ -10,8 +10,14 @@ class Topic(models.Model):
 
 
 class Program(models.Model):
+    LANGUAGE_CHOICES = [
+        ("vb", "Visual Basic"),
+        ("python", "Python"),
+    ]
+
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
+    language = models.CharField(max_length=20, choices=LANGUAGE_CHOICES, default="vb")
     topics = models.ManyToManyField(Topic, related_name="programs", blank=True)
 
     def __str__(self):

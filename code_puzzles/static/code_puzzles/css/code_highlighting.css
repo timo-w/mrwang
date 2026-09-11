@@ -1,4 +1,3 @@
-/* Code snippet main colours */
 pre[class*="language-"] {
     background-color: var(--main-gray);
 }
@@ -24,6 +23,19 @@ code[class*="language-"] {
     color: #2980b9;
 }
 
+/* Python Color codes */
+.py-string {
+    color: #2ecc71;
+}
+.py-number {
+    color: #e67e22;
+}
+.py-keyword {
+    color: #9b59b6;
+}
+.py-func {
+    color: #3498db;
+}
 
 /* Reorder puzzles styles */
 .sortable-item {
@@ -39,18 +51,18 @@ code[class*="language-"] {
     background: transparent !important;
     color: inherit;
 }
-/* The ghost element while dragging */
 .sortable-item.sortable-ghost {
     opacity: 0.5;
 }
 
-
 /* Fill-in-the-blanks puzzle styles */
 .blank-input {
     border: 1px solid #888;
+    border-radius: 3px;
     padding: 2px 4px;
     font-family: monospace;
     font-size: 1rem;
+    vertical-align: baseline;
 }
 
 .blank-correct {
@@ -65,7 +77,6 @@ code[class*="language-"] {
     color: var(--main-lightgray);
 }
 
-/* Make fill-blank code lines match sortable-item style */
 .code-line.sortable-item {
     cursor: default;
     user-select: text;
@@ -76,16 +87,24 @@ code[class*="language-"] {
     cursor: default;
 }
 
-/* Make inputs fit inside Prism-highlighted code */
 .code-line code {
     white-space: pre-wrap;
 }
 
-.blank-input {
+.blank-wrapper {
+    position: relative;
+    display: inline-block;
+}
+
+.blank-wrapper input.blank-input {
+    position: absolute;
+    top: -2px;
+    left: 0;
+    width: 100%;
+    background: transparent;
+    border: 1px solid #888;
+    border-radius: 3px;
     font-family: monospace;
     font-size: 1rem;
     padding: 2px 4px;
-    border: 1px solid #888;
-    border-radius: 3px;
-    vertical-align: baseline;
 }
