@@ -52,3 +52,17 @@ class Document(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.module.name})"
+
+
+# e.g. "Standard Algorithms Worksheet.docx"
+class Resource(models.Model):
+    module = models.ForeignKey(
+        Module,
+        on_delete=models.CASCADE,
+        related_name='resources'
+    )
+    name = models.CharField(max_length=200)
+    file = models.FileField(upload_to='resources/')
+
+    def __str__(self):
+        return f"{self.name} ({self.module.name})"

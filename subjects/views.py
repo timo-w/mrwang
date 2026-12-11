@@ -31,11 +31,15 @@ def subject_detail(request, subject_slug):
 def module_detail(request, subject_slug, module_slug):
     subject = get_object_or_404(Subject, slug=subject_slug)
     module = get_object_or_404(Module, subject=subject, slug=module_slug)
+
     documents = module.documents.all().order_by("name")
+    resources = module.resources.all().order_by("name")
+
     return render(request, 'subjects/module_detail.html', {
         'subject': subject,
         'module': module,
         'documents': documents,
+        'resources': resources,
     })
 
 

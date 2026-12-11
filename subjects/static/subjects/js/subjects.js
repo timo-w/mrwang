@@ -18,7 +18,7 @@ $(document).ready(function () {
         const lessonText = $(this).text().trim();
         const lessonNumber = lessonText.split(" ")[0];
 
-        // Update URL with lesson number without refreshing
+        // Update URL with lesson number when clicked
         const newUrl = `${window.location.pathname}?lesson=${lessonNumber}`;
         window.history.replaceState(null, "", newUrl);
         // Store lesson number for copy button

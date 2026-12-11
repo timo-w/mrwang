@@ -13,6 +13,8 @@
 </div>
 
 <h1>{{ module.name }}</h1>
+
+<!-- Documents section -->
 <h2>Documents</h2>
 <p>Select a lesson from the list below:</p>
 
@@ -28,6 +30,26 @@
     <li>No documents yet.</li>
   {% endfor %}
 </ul>
+
+
+<!-- Resources section (if any) -->
+{% if resources %}
+    <h2>Resources</h2>
+    <p>Additional class materials (e.g. worksheets, revision work):</p>
+
+    <ul class="content-grid-small">
+        {% for resource in resources %}
+            <div role="button"
+                 class="grid-button-small"
+                 data-file-name="{{ module.name }}: {{ resource.name }}"
+                 data-file-path="{{ resource.file.url }}"
+                 data-quizzable="false">
+                {{ resource.name }}
+            </div>
+        {% endfor %}
+    </ul>
+{% endif %}
+
 
 <!-- Overlay Modal -->
 <div class="app-modal" id="appModal">
